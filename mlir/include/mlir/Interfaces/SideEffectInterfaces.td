@@ -127,6 +127,10 @@ def ConditionallySpeculatable : OpInterface<"ConditionallySpeculatable"> {
   let description = [{
     An interface used to query information about the speculability of an
     operation.
+
+    Models must implement `getSpeculatability()`. They can also implement
+    `getSpeculatabilityWithLayout` to query the data layout. By default, this
+    hook calls `getSpeculatability()`.
   }];
   let cppNamespace = "::mlir";
   let cppIncludes = ["mlir/Interfaces/SideEffectInterfaces.h"];
@@ -137,7 +141,21 @@ def ConditionallySpeculatable : OpInterface<"ConditionallySpeculatable"> {
         be speculatively executed.  Please see the documentation on the
         Speculatability enum to know how to interpret the return value.
       }],
-      "::mlir::Speculation::Speculatability", "getSpeculatability", (ins)>
+      "::mlir::Speculation::Speculatability", "getSpeculatability", (ins)>,
+    InterfaceMethod<[{
+        Returns the speculatability of this operation. Call `getLayout(scope)`
+        when the answer depends on the data layout in effect at `scope`.
+        The callback is always callable. If it returns null, the hook must
+        answer conservatively.
+      }], "::mlir::Speculation::Speculatability", "getSpeculatabilityWithLayout",
+      (ins "::mlir::GetDataLayoutFn":$getLayout), [{}], [{
+        if constexpr (ConcreteOp::template hasTrait<
+                          ::mlir::ConditionallySpeculatable::Trait>())
+          return $_op.getSpeculatability();
+        else
+          return ::llvm::cast<::mlir::ConditionallySpeculatable>(
+              $_op.getOperation()).getSpeculatability();
+      }]>
   ];
 }
 

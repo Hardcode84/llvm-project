@@ -504,16 +504,19 @@ mlir::DataLayout::DataLayout(ModuleOp op)
 #endif
 }
 
+std::optional<DataLayout> DataLayout::at(Operation *op) {
+  assert(op && "expected a non-null operation");
+  if (auto module = dyn_cast<ModuleOp>(op))
+    return std::optional<DataLayout>(std::in_place, module);
+  if (auto iface = dyn_cast<DataLayoutOpInterface>(op))
+    return std::optional<DataLayout>(std::in_place, iface);
+  return std::nullopt;
+}
+
 mlir::DataLayout mlir::DataLayout::closest(Operation *op) {
-  // Search the closest parent either being a module operation or implementing
-  // the data layout interface.
-  while (op) {
-    if (auto module = dyn_cast<ModuleOp>(op))
-      return DataLayout(module);
-    if (auto iface = dyn_cast<DataLayoutOpInterface>(op))
-      return DataLayout(iface);
-    op = op->getParentOp();
-  }
+  for (; op; op = op->getParentOp())
+    if (auto layout = at(op))
+      return std::move(*layout);
   return DataLayout();
 }
 

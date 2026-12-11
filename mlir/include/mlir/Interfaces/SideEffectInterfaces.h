@@ -18,10 +18,19 @@
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/PointerUnion.h"
+#include "llvm/ADT/STLFunctionalExtras.h"
 #include "llvm/ADT/Twine.h"
 #include <cstdint>
 
 namespace mlir {
+class DataLayout;
+
+/// Returns the layout in effect at the given operation, or null if unavailable.
+using GetDataLayoutFn = llvm::function_ref<const DataLayout *(Operation *)>;
+
+/// Use this callback when no data layout is available.
+inline const DataLayout *getNoDataLayout(Operation *) { return nullptr; }
+
 namespace SideEffects {
 //===----------------------------------------------------------------------===//
 // Effects
@@ -625,14 +634,19 @@ getEffectsRecursively(Operation *rootOp);
 ///
 /// An operation can indicate that it is speculatable by implementing the
 /// getSpeculatability hook in the ConditionallySpeculatable op interface.
-bool isSpeculatable(Operation *op);
+///
+/// If supplied, `getLayout` must be callable. It may return null for any
+/// operation. Layout-dependent checks must be conservative when the layout
+/// is unavailable.
+bool isSpeculatable(Operation *op, GetDataLayoutFn getLayout = getNoDataLayout);
 
 /// Returns true if the given operation is pure, i.e., is speculatable that does
 /// not touch memory.
 ///
 /// This function is the C++ equivalent of the `Pure` trait.
-bool isPure(Operation *op);
-
+/// The optional `getLayout` callback has the same contract as in
+/// `isSpeculatable`.
+bool isPure(Operation *op, GetDataLayoutFn getLayout = getNoDataLayout);
 } // namespace mlir
 
 //===----------------------------------------------------------------------===//

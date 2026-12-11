@@ -20,6 +20,7 @@
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/Support/TypeSize.h"
+#include <optional>
 
 namespace mlir {
 class DataLayout;
@@ -177,7 +178,12 @@ public:
   explicit DataLayout(DataLayoutOpInterface op);
   explicit DataLayout(ModuleOp op);
 
-  /// Returns the layout of the closest parent operation carrying layout info.
+  /// Returns the effective layout at `op` if it is a data layout scope,
+  /// or std::nullopt otherwise.
+  static std::optional<DataLayout> at(Operation *op);
+
+  /// Returns the layout at `op` or its nearest enclosing data layout scope.
+  /// Returns the default layout if there is no such scope.
   static DataLayout closest(Operation *op);
 
   /// Returns true if the layout in the current scope has an entry whose key is

@@ -32,6 +32,7 @@ add_mlir_library(MLIRTransforms
   LINK_LIBS PUBLIC
   MLIRAnalysisBase
   MLIRAnalysisDataFlow
+  MLIRDataLayoutInterfaces
   MLIRFunctionInterfaces
   MLIRLoopLikeInterface
   MLIRMemOpInterfaces

@@ -211,6 +211,11 @@ class ConditionallySpeculatableOpInterfaceCallbackModel
     : public mlir::ConditionallySpeculatable::FallbackModel<
           ConditionallySpeculatableOpInterfaceCallbackModel> {
 public:
+  Speculation::Speculatability
+  getSpeculatabilityWithLayout(Operation *op, GetDataLayoutFn) const {
+    return getSpeculatability(op);
+  }
+
   Speculation::Speculatability getSpeculatability(Operation *op) const {
     MlirConditionallySpeculatableOpInterfaceCallbacks callbacks =
         ConditionallySpeculatableCallbackRegistry::lookup(op);

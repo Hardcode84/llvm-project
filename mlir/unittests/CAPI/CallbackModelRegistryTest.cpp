@@ -54,6 +54,11 @@ public:
 class TestCallbackModel
     : public ConditionallySpeculatable::FallbackModel<TestCallbackModel> {
 public:
+  Speculation::Speculatability
+  getSpeculatabilityWithLayout(Operation *op, GetDataLayoutFn) const {
+    return getSpeculatability(op);
+  }
+
   Speculation::Speculatability getSpeculatability(Operation *op) const {
     TestCallbacks callbacks = TestCallbackRegistry::lookup(op);
     return callbacks.getSpeculatability(op, callbacks.userData);
@@ -65,6 +70,11 @@ public:
 class NotSpeculatableModel
     : public ConditionallySpeculatable::FallbackModel<NotSpeculatableModel> {
 public:
+  Speculation::Speculatability
+  getSpeculatabilityWithLayout(Operation *op, GetDataLayoutFn) const {
+    return getSpeculatability(op);
+  }
+
   Speculation::Speculatability getSpeculatability(Operation *op) const {
     return Speculation::NotSpeculatable;
   }

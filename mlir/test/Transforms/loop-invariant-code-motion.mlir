@@ -591,6 +591,41 @@ func.func @test_invariant_nested_loop() {
 
 // -----
 
+// The sum depends on the index width inside the loop's data layout scope.
+// CHECK-LABEL: @loop_with_data_layout(
+// CHECK: test.graph_loop_with_data_layout
+// CHECK: arith.addi
+func.func @loop_with_data_layout() {
+  test.graph_loop_with_data_layout {
+    %x = arith.constant 2147483648 : index
+    %sum = arith.addi %x, %x : index
+    test.region_yield %sum : index
+  } {dlti.dl_spec = #dlti.dl_spec<index = 32 : i32>} : () -> ()
+  return
+}
+
+// -----
+
+// Hoisting the constant across the isolation boundary would break its use.
+// CHECK-LABEL: @nested_isolated_region(
+// CHECK: scf.for
+// CHECK: "test.isolated_region_branch"
+// CHECK: %[[TWO:.*]] = arith.constant 2
+// CHECK-NEXT: "test.isolated_region_yield"(%[[TWO]])
+func.func @nested_isolated_region(%n: index) {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  scf.for %i = %c0 to %n step %c1 {
+    %out = "test.isolated_region_branch"() ({
+      %two = arith.constant 2 : index
+      "test.isolated_region_yield"(%two) : (index) -> ()
+    }) : () -> index
+  }
+  return
+}
+
+// -----
+
 // Test ops in a graph region are hoisted.
 // CHECK-LABEL: func @test_invariants_in_graph_region
 func.func @test_invariants_in_graph_region() {

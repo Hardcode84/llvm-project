@@ -3704,10 +3704,10 @@ def TestVerifiersOp : TEST_Op<"verifiers",
 //===----------------------------------------------------------------------===//
 
 // Test loop op with a graph region.
-def TestGraphLoopOp : TEST_Op<"graph_loop",
-                         [LoopLikeOpInterface, NoMemoryEffect,
-                          RecursivelySpeculatable, SingleBlock,
-                          RegionKindInterface, HasOnlyGraphRegion]> {
+class TestGraphLoop<string mnemonic, list<Trait> traits = []>
+    : TEST_Op<mnemonic, !listconcat([LoopLikeOpInterface, NoMemoryEffect,
+          RecursivelySpeculatable, SingleBlock, RegionKindInterface,
+          HasOnlyGraphRegion], traits)> {
   let arguments = (ins Variadic<AnyType>:$args);
   let results = (outs Variadic<AnyType>:$rets);
   let regions = (region SizedRegion<1>:$body);
@@ -3720,6 +3720,10 @@ def TestGraphLoopOp : TEST_Op<"graph_loop",
     llvm::SmallVector<mlir::Region *> getLoopRegions() { return {&getBody()}; }
   }];
 }
+
+def TestGraphLoopOp : TestGraphLoop<"graph_loop">;
+def TestGraphLoopWithDataLayoutOp : TestGraphLoop<"graph_loop_with_data_layout",
+    [IsolatedFromAbove, DataLayoutOpInterface, HasDefaultDLTIDataLayout]>;
 
 //===----------------------------------------------------------------------===//
 // Test InferIntRangeInterface

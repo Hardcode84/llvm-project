@@ -7,7 +7,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "mlir/Analysis/DataLayoutAnalysis.h"
-#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/Interfaces/DataLayoutInterfaces.h"
 #include "mlir/Support/LLVM.h"
@@ -16,13 +15,11 @@
 using namespace mlir;
 
 DataLayoutAnalysis::DataLayoutAnalysis(Operation *root)
-    : defaultLayout(std::make_unique<DataLayout>(DataLayoutOpInterface())) {
+    : defaultLayout(std::make_unique<DataLayout>()) {
   // Construct a DataLayout if possible from the op.
   auto computeLayout = [this](Operation *op) {
-    if (auto iface = dyn_cast<DataLayoutOpInterface>(op))
-      layouts[op] = std::make_unique<DataLayout>(iface);
-    if (auto module = dyn_cast<ModuleOp>(op))
-      layouts[op] = std::make_unique<DataLayout>(module);
+    if (auto layout = DataLayout::at(op))
+      layouts[op] = std::make_unique<DataLayout>(std::move(*layout));
   };
 
   // Compute layouts for both ancestors and descendants.

@@ -480,6 +480,31 @@ struct DLTargetSystemDescTestDialect : public Dialect {
 
 } // namespace
 
+TEST(DataLayout, At) {
+  DialectRegistry registry;
+  registry.insert<DLTIDialect, DLTestDialect>();
+  MLIRContext ctx(registry);
+  auto module = parseSourceString<ModuleOp>(R"mlir(
+    module attributes {dlti.dl_spec = #dlti.dl_spec<index = 32 : i32>} {
+      %0 = "builtin.unrealized_conversion_cast"() : () -> index
+      "dltest.op_with_layout"() : () -> ()
+    }
+  )mlir",
+                                            &ctx);
+  ASSERT_TRUE(module);
+  auto index = IndexType::get(&ctx);
+  auto outer = DataLayout::at(*module);
+  ASSERT_TRUE(outer);
+  EXPECT_EQ(outer->getTypeSizeInBits(index), 32u);
+
+  Operation *cast = &module->getBody()->front();
+  EXPECT_FALSE(DataLayout::at(cast));
+  EXPECT_EQ(DataLayout::closest(cast).getTypeSizeInBits(index), 32u);
+
+  // The interface defines a scope even without a local layout attribute.
+  EXPECT_TRUE(DataLayout::at(cast->getNextNode()));
+}
+
 TEST(DataLayout, FallbackDefault) {
   const char *ir = R"MLIR(
 module {}
