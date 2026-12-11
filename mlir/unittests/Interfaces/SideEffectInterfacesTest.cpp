@@ -7,10 +7,15 @@
 //===----------------------------------------------------------------------===//
 
 #include "mlir/Interfaces/SideEffectInterfaces.h"
+#include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/DLTI/DLTI.h"
 #include "mlir/IR/BuiltinOps.h"
+#include "mlir/Interfaces/DataLayoutInterfaces.h"
+#include "mlir/Parser/Parser.h"
 #include "mlir/Support/TypeID.h"
 #include "llvm/Support/Casting.h"
 #include <gtest/gtest.h>
+#include <optional>
 
 using namespace mlir;
 using namespace mlir::SideEffects;
@@ -142,4 +147,54 @@ TEST(Speculatability, ExternalModelWithoutLayout) {
   auto iface = cast<ConditionallySpeculatable>(module->getOperation());
   EXPECT_EQ(iface.getSpeculatabilityWithLayout(getNoDataLayout),
             Speculation::RecursivelySpeculatable);
+}
+
+TEST(Speculatability, LazyDataLayout) {
+  MLIRContext context;
+  context.loadDialect<arith::ArithDialect, DLTIDialect>();
+  auto module = parseSourceString<ModuleOp>(R"mlir(
+    module attributes {dlti.dl_spec = #dlti.dl_spec<index = 64 : i32>} {
+      %i = arith.constant 2 : i32
+      %x = arith.constant 4294967296 : index
+      %a = arith.divui %i, %i : i32
+      %b = arith.divui %x, %x : index
+      %d = arith.index_castui %i : i32 to index
+      %c = arith.divui %x, %d : index
+    }
+  )mlir",
+                                            &context);
+  ASSERT_TRUE(module);
+  auto divs = module->getOps<arith::DivUIOp>();
+  auto it = divs.begin();
+  arith::DivUIOp fixed = *it++;
+  arith::DivUIOp index = *it++;
+  arith::DivUIOp inferred = *it;
+  std::optional<DataLayout> layout;
+  SmallVector<Operation *> queries;
+  auto getLayout = [&](Operation *scope) -> const DataLayout * {
+    queries.push_back(scope);
+    if (!layout)
+      layout.emplace(*module);
+    return &*layout;
+  };
+
+  EXPECT_TRUE(isPure(fixed, getLayout));
+  EXPECT_FALSE(layout.has_value());
+  // Without a layout the divisor could truncate to zero.
+  EXPECT_FALSE(isPure(index));
+  EXPECT_FALSE(isPure(index, [&](Operation *scope) -> const DataLayout * {
+    queries.push_back(scope);
+    return nullptr;
+  }));
+  EXPECT_EQ(queries, ArrayRef<Operation *>({index.getOperation()}));
+  queries.clear();
+  EXPECT_TRUE(isPure(index, getLayout));
+  EXPECT_EQ(queries, ArrayRef<Operation *>({index.getOperation()}));
+
+  // The cast can produce zero. Its inferred range is usable only after
+  // checking the width at both the cast and the division.
+  queries.clear();
+  EXPECT_FALSE(isPure(inferred, getLayout));
+  EXPECT_EQ(queries, ArrayRef<Operation *>({inferred.getRhs().getDefiningOp(),
+                                            inferred.getOperation()}));
 }

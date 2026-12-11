@@ -37,6 +37,7 @@ add_mlir_dialect_library(MLIRArithDialect
   # ArithOps.h.inc includes VectorInterfaces.h.
   "$<COMPILE_ONLY:MLIRVectorInterfaces>"
   MLIRCastInterfaces
+  MLIRDataLayoutInterfaces
   MLIRDialect
   MLIRInferIntDivisibilityOpInterface
   MLIRInferIntRangeCommon
